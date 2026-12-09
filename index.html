@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#153f37">
+  <meta name="description" content="365 · 慢慢变好，一年的饮食、运动与身体记录手记。">
+  <title>365 · 慢慢变好</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a href="#daily" class="skip">跳至当日计划</a>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a href="#top" class="brand" aria-label="365 · 慢慢变好，回到页首">
+        <span class="book-mark" aria-hidden="true"></span><span><strong>365</strong><span class="brand-dot">·</span>慢慢变好</span>
+      </a>
+      <nav aria-label="手记导航">
+        <a href="#calendar">年度日历</a><a href="#daily">每日计划</a><a href="#trends">体重趋势</a><a href="#backup">数据备份</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top" class="wrap">
+    <noscript>请在浏览器中启用 JavaScript，以查看日历并保存每日记录。</noscript>
+    <section class="cover" aria-labelledby="cover-title">
+      <div class="cover-copy">
+        <h1 id="cover-title">我的年度健康手记</h1>
+        <p><span class="period-line" aria-hidden="true"></span><span>2026.12.09</span><span aria-label="至">—</span><span>2027.12.08</span></p>
+      </div>
+      <div class="landscape" aria-hidden="true">
+        <i class="sun"></i><i class="hill hill-back"></i><i class="hill hill-middle"></i><i class="hill hill-front"></i>
+      </div>
+    </section>
+    <div class="journal-layout">
+      <aside>
+        <section id="calendar" class="paper calendar" aria-labelledby="calendar-title">
+          <div class="section-head"><h2 id="calendar-title">年度日历</h2><button type="button" class="text-button" id="todayButton">回到今天</button></div>
+          <div class="calendar-nav">
+            <button class="icon-button previous" id="previousMonth" type="button" aria-label="上个月"><span aria-hidden="true"></span></button>
+            <label for="calendarMonth" class="sr-only">选择月份</label>
+            <select id="calendarMonth"></select>
+            <button class="icon-button next" id="nextMonth" type="button" aria-label="下个月"><span aria-hidden="true"></span></button>
+          </div>
+          <div class="weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div id="calendarGrid" class="calendar-grid" role="group" aria-label="选择计划日期"></div>
+          <div class="calendar-key"><span><i class="key-active"></i>选中日期</span><span><i class="key-record"></i>已有记录</span></div>
+        </section>
+      </aside>
+      <article class="paper daily" id="daily" aria-labelledby="selectedDate">
+        <form id="dailyForm" autocomplete="off">
+          <div class="daily-head">
+            <div><p class="eyebrow">当日计划</p><h2 id="selectedDate">选择日期</h2></div>
+            <div class="page-index">第 <b id="dayIndex">—</b> 天</div>
+          </div>
+          <div class="mode-row"><label for="planMode">当天节奏</label>
+            <select id="planMode"><option value="normal">日常模式</option><option value="busy">忙碌模式</option><option value="deadline">极忙模式</option></select>
+          </div>
+          <div class="plan-list" aria-label="当日饮食和运动安排">
+            <div><span class="plan-label">早餐</span><p id="breakfastPlan"></p></div>
+            <div><span class="plan-label">午餐</span><p id="lunchPlan"></p></div>
+            <div><span class="plan-label">晚餐</span><p id="dinnerPlan"></p></div>
+            <div class="movement"><span class="plan-label">运动</span><p id="exercisePlan"></p></div>
+          </div>
+          <section class="subsection" aria-labelledby="check-title">
+            <div class="section-head"><h3 id="check-title">习惯打卡</h3><span id="habitCount">0 / 4</span></div>
+            <div class="habits">
+              <label><input type="checkbox" data-check="meals"><span>规律用餐</span></label>
+              <label><input type="checkbox" data-check="exercise"><span>完成运动计划</span></label>
+              <label><input type="checkbox" data-check="sleep"><span>按时休息</span></label>
+              <label><input type="checkbox" data-check="breaks"><span>久坐后起身</span></label>
+            </div>
+          </section>
+          <section class="subsection" aria-labelledby="log-title">
+            <div class="section-head"><h3 id="log-title">身体与日常记录</h3><span id="recordDate" class="meta"></span></div>
+            <div class="measurements">
+              <label for="weight">体重<span class="input-box"><input id="weight" type="number" min="0.1" step="any" inputmode="decimal" placeholder="—"><span>kg</span></span></label>
+              <label for="waist">腰围<span class="input-box"><input id="waist" type="number" min="0.1" step="any" inputmode="decimal" placeholder="—"><span>cm</span></span></label>
+              <label for="sleep">睡眠<span class="input-box"><input id="sleep" type="number" min="0" max="24" step="any" inputmode="decimal" placeholder="—"><span>小时</span></span></label>
+            </div>
+            <label class="field" for="mealNote">实际饮食<textarea id="mealNote" rows="2" placeholder="今天吃了什么？"></textarea></label>
+            <label class="field" for="note">当日笔记<textarea id="note" rows="2" placeholder="记下运动、精力或其他感受"></textarea></label>
+          </section>
+          <div class="save-row"><button type="submit" id="saveRecord" class="primary">保存当日记录</button><span id="status" role="status" aria-live="polite">记录保存在此浏览器</span></div>
+        </form>
+      </article>
+    </div>
+    <section id="trends" class="paper trends" aria-labelledby="trend-title">
+      <div class="section-head"><h2 id="trend-title">体重趋势</h2><span class="meta">按日期查看</span></div>
+      <div class="metrics">
+        <div><p>最近体重</p><strong id="latestWeight">—</strong><span>kg</span></div>
+        <div><p>最近一次的 7 日均重</p><strong id="meanWeight">—</strong><span>kg</span></div>
+        <div><p>累计记录</p><strong id="recordedDays">0</strong><span>天</span></div>
+      </div>
+      <div id="weightChart" class="chart" role="group" aria-label="体重随日期变化的趋势"></div>
+      <div class="chart-key"><span><i class="raw-key"></i>实际体重</span><span><i class="mean-key"></i>7 日平均</span></div>
+      <p class="chart-note">每个测量日的均值取当天及前 6 天内的体重记录。</p>
+    </section>
+    <section id="backup" class="paper backup" aria-labelledby="backup-title">
+      <h2 id="backup-title">数据备份</h2>
+      <p>记录只保存在当前浏览器。换设备或清理浏览器前，请先导出备份。</p>
+      <div class="backup-actions">
+        <button type="button" class="secondary" id="exportCsv">导出 CSV</button>
+        <button type="button" class="secondary" id="exportJson">导出 JSON</button>
+        <label class="secondary file-label">导入 CSV / JSON<input type="file" id="importFile" accept=".csv,.json,text/csv,application/json"></label>
+      </div>
+      <p id="backupStatus" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+</body>
+</html>
