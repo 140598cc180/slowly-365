@@ -1,13 +1,18 @@
 /* The same versioned format is used for local storage and JSON backups. */
 (() => {
   'use strict';
-  const start = '2026-12-09';
-  const end = '2027-12-08';
+  const legacyStart = '2026-12-09';
+  const legacyEnd = '2027-12-08';
+  const start = '2026-12-11';
+  const end = '2027-12-10';
+  // Continue reading the existing browser key so the two pre-plan days keep their dates.
   const storageKey = 'slowly-365:2026-12-09:v1';
   const format = 'slowly-365';
   const modes = { normal: '正常', busy: '忙碌', deadline: '极忙' };
-  const headers = ['日期', '体重(kg)', '腰围(cm)', '睡眠(h)', '计划模式',
+  const mealLabels = { '': '未记录', eaten: '已吃', skipped: '未吃' };
+  const legacyHeaders = ['日期', '体重(kg)', '腰围(cm)', '睡眠(h)', '计划模式',
     '饮食打卡', '运动打卡', '睡眠打卡', '久坐管理打卡', '实际饮食', '备注'];
+  const headers = [...legacyHeaders, '早餐状态', '晚餐状态'];
   const checkKeys = ['diet', 'exercise', 'sleep', 'breaks'];
   const fail = message => { throw new Error(message); };
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -15,11 +20,12 @@
 
   function blank() {
     return { weight: null, waist: null, sleep: null, mode: 'normal', meals: '', note: '',
+      breakfastStatus: '', dinnerStatus: '',
       checks: { diet: false, exercise: false, sleep: false, breaks: false } };
   }
 
   function validDate(date) {
-    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < start || date > end) {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < legacyStart || date > end) {
       return false;
     }
     const time = Date.parse(date + 'T00:00:00Z');
@@ -27,7 +33,7 @@
   }
 
   function validate(date, record) {
-    if (!validDate(date)) fail('日期须在 2026-12-09 至 2027-12-08 之间，且为有效日期。');
+    if (!validDate(date)) fail('日期须在 ' + legacyStart + ' 至 ' + end + ' 之间，且为有效日期。');
     if (!isObject(record) || !isObject(record.checks)) fail(date + ' 的记录格式不完整。');
     for (const [key, name, min, max] of [
       ['weight', '体重', 0.1, Infinity], ['waist', '腰围', 0.1, Infinity], ['sleep', '睡眠时长', 0, 24]
@@ -39,28 +45,33 @@
     }
     if (!has(modes, record.mode) || typeof record.mode !== 'string') fail(date + ' 的计划模式无效。');
     if (typeof record.meals !== 'string' || typeof record.note !== 'string') fail(date + ' 的文字记录无效。');
+    for (const status of [record.breakfastStatus, record.dinnerStatus]) {
+      if (typeof status !== 'string' || !has(mealLabels, status)) fail(date + ' 的早餐或晚餐状态无效。');
+    }
     const checks = {};
     for (const key of checkKeys) {
       if (typeof record.checks[key] !== 'boolean') fail(date + ' 的打卡值无效。');
       checks[key] = record.checks[key];
     }
     return { weight: record.weight, waist: record.waist, sleep: record.sleep, mode: record.mode,
-      meals: record.meals, note: record.note, checks };
+      meals: record.meals, note: record.note, breakfastStatus: record.breakfastStatus,
+      dinnerStatus: record.dinnerStatus, checks };
   }
 
-  function recordsFromRows(rows) {
+  function recordsFromRows(rows, legacy) {
     const records = {};
     for (const row of rows) {
       if (!isObject(row)) fail('备份中有一条记录格式无效。');
-      const record = validate(row.date, row);
+      if (legacy && row.date > legacyEnd) fail('旧版计划中的日期不能晚于 ' + legacyEnd + '。');
+      const record = validate(row.date, legacy ? { ...row, breakfastStatus: '', dinnerStatus: '' } : row);
       if (has(records, row.date)) fail('文件中日期重复：' + row.date + '。请每个日期保留一行。');
       records[row.date] = record;
     }
-    return records;
+    return { records, legacy };
   }
 
   function pack(records) {
-    return { format, version: 1, start, end, records: Object.keys(records).sort()
+    return { format, version: 2, start, end, records: Object.keys(records).sort()
       .map(date => ({ date, ...records[date] })) };
   }
 
@@ -68,11 +79,14 @@
     let backup;
     try { backup = JSON.parse(source); }
     catch { fail('JSON 内容无法解析。请使用完整的备份文件。'); }
-    if (!isObject(backup) || backup.format !== format || backup.version !== 1 ||
-        backup.start !== start || backup.end !== end || !Array.isArray(backup.records)) {
-      fail('请选择本计划导出的第 1 版 JSON 备份。');
+    if (!isObject(backup) || backup.format !== format || !Array.isArray(backup.records)) {
+      fail('请选择本计划导出的 JSON 备份。');
     }
-    return recordsFromRows(backup.records);
+    const legacy = backup.version === 1 && backup.start === legacyStart && backup.end === legacyEnd;
+    if (!legacy && !(backup.version === 2 && backup.start === start && backup.end === end)) {
+      fail('备份版本或计划日期不匹配。');
+    }
+    return recordsFromRows(backup.records, legacy);
   }
 
   function read() {
@@ -80,7 +94,7 @@
     try { source = window.localStorage.getItem(storageKey); }
     catch { fail('无法读取本机数据，请在允许网站存储的浏览器中打开。'); }
     if (source === null) return {};
-    try { return unpack(source); }
+    try { return unpack(source).records; }
     catch { fail('本机记录格式异常，已保留原始数据。'); }
   }
 
@@ -141,7 +155,7 @@
     for (const date of Object.keys(records).sort()) {
       const r = records[date];
       rows.push([date, r.weight, r.waist, r.sleep, modes[r.mode], ...checkKeys.map(key => Number(r.checks[key])),
-        safeText(r.meals), safeText(r.note)]);
+        safeText(r.meals), safeText(r.note), mealLabels[r.breakfastStatus], mealLabels[r.dinnerStatus]]);
     }
     return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
@@ -183,12 +197,15 @@
 
   function decodeCSV(source) {
     const [heading, ...rows] = splitCSV(source);
-    if (!heading || heading.length !== headers.length || !headers.every(name => heading.includes(name))) {
+    const legacy = heading?.length === legacyHeaders.length;
+    const columns = legacy ? legacyHeaders : headers;
+    if (!heading || heading.length !== columns.length || !columns.every(name => heading.includes(name))) {
       fail('CSV 表头不匹配，请保留本站导出的列名。');
     }
-    const positions = headers.map(name => heading.indexOf(name));
+    const positions = columns.map(name => heading.indexOf(name));
+    const parseMeal = label => Object.keys(mealLabels).find(key => mealLabels[key] === label);
     return recordsFromRows(rows.map((row, i) => {
-      if (row.length !== headers.length) fail('CSV 第 ' + (i + 1) + ' 条记录的列数不正确。');
+      if (row.length !== columns.length) fail('CSV 第 ' + (i + 1) + ' 条记录的列数不正确。');
       const cells = positions.map(index => row[index]);
       const mode = Object.keys(modes).find(key => modes[key] === cells[4]);
       const checks = {};
@@ -198,8 +215,9 @@
         checks[key] = checked === '1';
       });
       return { date: cells[0], weight: csvNumber(cells[1]), waist: csvNumber(cells[2]),
-        sleep: csvNumber(cells[3]), mode, checks, meals: restoreText(cells[9]), note: restoreText(cells[10]) };
-    }));
+        sleep: csvNumber(cells[3]), mode, checks, meals: restoreText(cells[9]), note: restoreText(cells[10]),
+        breakfastStatus: parseMeal(cells[11]), dinnerStatus: parseMeal(cells[12]) };
+    }), legacy);
   }
 
   function exportFile(type) {
@@ -226,9 +244,18 @@
     let source;
     try { source = (await file.text()).replace(/^\uFEFF/, ''); }
     catch { fail('文件读取失败，请重新选择文件。'); }
-    const incoming = /\.csv$/i.test(file.name) ? decodeCSV(source) : unpack(source);
+    const { records: incoming, legacy } = /\.csv$/i.test(file.name) ? decodeCSV(source) : unpack(source);
     const dates = Object.keys(incoming);
     const snapshot = read();
+    if (legacy) {
+      // The old format cannot express a meal status. Retain newer values on overlap.
+      for (const date of dates) {
+        if (snapshot[date]) {
+          incoming[date].breakfastStatus = snapshot[date].breakfastStatus;
+          incoming[date].dinnerStatus = snapshot[date].dinnerStatus;
+        }
+      }
+    }
     const overlap = dates.filter(date => has(snapshot, date) && !same(snapshot[date], incoming[date])).length;
     if (overlap && (!confirmOverlap || !await confirmOverlap(overlap))) {
       return { count: 0, overlap, cancelled: true };
@@ -246,5 +273,5 @@
     });
   }
 
-  window.SlowlyData = Object.freeze({ storageKey, blank, read, save, exportFile, importFile });
+  window.SlowlyData = Object.freeze({ start, end, storageKey, blank, read, save, exportFile, importFile });
 })();

@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#153f37">
   <meta name="description" content="365 · 慢慢变好，一年的饮食、运动与身体记录手记。">
   <title>365 · 慢慢变好</title>
-  <link rel="stylesheet" href="./styles.css">
-  <script defer src="./data.js"></script>
-  <script defer src="./app.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=2">
+  <script defer src="./data.js?v=2"></script>
+  <script defer src="./app.js?v=2"></script>
 </head>
 <body>
   <a href="#daily" class="skip">跳至当日计划</a>
@@ -27,7 +27,7 @@
     <section class="cover" aria-labelledby="cover-title">
       <div class="cover-copy">
         <h1 id="cover-title">我的年度健康手记</h1>
-        <p><span class="period-line" aria-hidden="true"></span><span>2026.12.09</span><span aria-label="至">—</span><span>2027.12.08</span></p>
+        <p><span class="period-line" aria-hidden="true"></span><span>2026.12.11</span><span aria-label="至">—</span><span>2027.12.10</span></p>
       </div>
       <div class="landscape" aria-hidden="true">
         <i class="sun"></i><i class="hill hill-back"></i><i class="hill hill-middle"></i><i class="hill hill-front"></i>
@@ -58,9 +58,19 @@
             <select id="planMode"><option value="normal">日常模式</option><option value="busy">忙碌模式</option><option value="deadline">极忙模式</option></select>
           </div>
           <div class="plan-list" aria-label="当日饮食和运动安排">
-            <div><span class="plan-label">早餐</span><p id="breakfastPlan"></p></div>
+            <div class="meal-row">
+              <span class="plan-label">早餐</span><p id="breakfastPlan"></p>
+              <select id="breakfastStatus" aria-label="早餐用餐情况">
+                <option value="">未记录</option><option value="eaten">吃了</option><option value="skipped">没吃</option>
+              </select>
+            </div>
             <div><span class="plan-label">午餐</span><p id="lunchPlan"></p></div>
-            <div><span class="plan-label">晚餐</span><p id="dinnerPlan"></p></div>
+            <div class="meal-row">
+              <span class="plan-label">晚餐</span><p id="dinnerPlan"></p>
+              <select id="dinnerStatus" aria-label="晚餐用餐情况">
+                <option value="">未记录</option><option value="eaten">吃了</option><option value="skipped">没吃</option>
+              </select>
+            </div>
             <div class="movement"><span class="plan-label">运动</span><p id="exercisePlan"></p></div>
           </div>
           <section class="subsection" aria-labelledby="check-title">
@@ -106,6 +116,7 @@
         <label class="secondary file-label">导入 CSV / JSON<input type="file" id="importFile" accept=".csv,.json,text/csv,application/json"></label>
       </div>
       <p id="backupStatus" role="status" aria-live="polite"></p>
+      <div id="priorRecords" hidden></div>
     </section>
   </main>
 </body>

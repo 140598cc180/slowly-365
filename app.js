@@ -1,14 +1,14 @@
 (() => {
   'use strict';
 
-  const firstDay = '2026-12-09';
-  const lastDay = '2027-12-08';
   const dayMs = 86400000;
   const db = window.SlowlyData;
+  const {start: firstDay, end: lastDay} = db;
   const byId = id => document.getElementById(id);
   const form = byId('dailyForm');
   const checks = [...document.querySelectorAll('[data-check]')];
-  const fields = ['weight', 'waist', 'sleep', 'mealNote', 'note', 'planMode'].map(byId);
+  const mealStatuses = ['breakfastStatus', 'dinnerStatus'];
+  const fields = ['weight', 'waist', 'sleep', 'mealNote', 'note', 'planMode', ...mealStatuses].map(byId);
   const checkKey = field => field.dataset.check === 'meals' ? 'diet' : field.dataset.check;
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   // Keep day arithmetic in UTC, and derive "today" from the user's local calendar.
@@ -93,8 +93,9 @@
       button.disabled = !inPeriod(iso);
       button.setAttribute('aria-pressed', String(iso === session.date));
       if (today === iso) button.setAttribute('aria-current', 'date');
-      if (records[iso]) button.classList.add('has-record');
-      button.setAttribute('aria-label', iso + (records[iso] ? '，已有记录' : '') + (button.disabled ? '，计划范围外' : ''));
+      const hasRecord = !button.disabled && !!records[iso];
+      if (hasRecord) button.classList.add('has-record');
+      button.setAttribute('aria-label', iso + (hasRecord ? '，已有记录' : '') + (button.disabled ? '，计划范围外' : ''));
       cells.append(button);
     }
     grid.replaceChildren(cells);
@@ -106,6 +107,7 @@
     const saved = records[date] || db.blank();
     session = {date, saved, dirty: false, revision: 0};
     for (const name of ['weight', 'waist', 'sleep']) byId(name).value = saved[name] ?? '';
+    for (const name of mealStatuses) byId(name).value = saved[name];
     byId('mealNote').value = saved.meals;
     byId('note').value = saved.note;
     byId('planMode').value = saved.mode;
@@ -127,6 +129,7 @@
     record.mode = byId('planMode').value;
     record.meals = byId('mealNote').value;
     record.note = byId('note').value;
+    for (const name of mealStatuses) record[name] = byId(name).value;
     checks.forEach(field => { record.checks[checkKey(field)] = field.checked; });
     return record;
   }
@@ -200,7 +203,7 @@
 
   function buildSeries() {
     const points = Object.entries(records)
-      .filter(([, row]) => Number.isFinite(row.weight))
+      .filter(([date, row]) => inPeriod(date) && Number.isFinite(row.weight))
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, row]) => ({date, day: dayNumber(date), value: row.weight}));
     let start = 0;
@@ -269,12 +272,48 @@
     host.replaceChildren(svg);
   }
 
+  function renderPriorRecords() {
+    const host = byId('priorRecords');
+    const entries = Object.entries(records).filter(([date]) => date < firstDay)
+      .sort(([a], [b]) => b.localeCompare(a));
+    host.hidden = !entries.length;
+    if (!entries.length) { host.replaceChildren(); return; }
+    const details = document.createElement('details');
+    details.open = !!host.querySelector('details[open]');
+    const summary = document.createElement('summary');
+    summary.textContent = '查看计划开始前的记录（' + entries.length + ' 天）';
+    details.append(summary);
+    const habitNames = {diet: '规律用餐', exercise: '完成运动计划', sleep: '按时休息', breaks: '久坐后起身'};
+    const modeNames = {normal: '日常', busy: '忙碌', deadline: '极忙'};
+    const mealLabels = {eaten: '已吃', skipped: '没吃'};
+    for (const [date, row] of entries) {
+      const heading = document.createElement('h3');
+      heading.textContent = date;
+      const lines = ['当天节奏　' + modeNames[row.mode]];
+      for (const [key, label, unit] of [['weight', '体重', ' kg'], ['waist', '腰围', ' cm'], ['sleep', '睡眠', ' 小时']]) {
+        if (row[key] !== null) lines.push(label + '　' + row[key] + unit);
+      }
+      if (row.breakfastStatus) lines.push('早餐　' + mealLabels[row.breakfastStatus]);
+      if (row.dinnerStatus) lines.push('晚餐　' + mealLabels[row.dinnerStatus]);
+      const completed = Object.keys(habitNames).filter(key => row.checks[key]).map(key => habitNames[key]);
+      if (completed.length) lines.push('已打卡　' + completed.join('、'));
+      if (row.meals) lines.push('实际饮食　' + row.meals);
+      if (row.note) lines.push('当日笔记　' + row.note);
+      const text = document.createElement('p');
+      text.style.whiteSpace = 'pre-wrap';
+      text.textContent = lines.join('\n');
+      details.append(heading, text);
+    }
+    host.replaceChildren(details);
+  }
+
   function renderTrends() {
+    renderPriorRecords();
     chartPoints = buildSeries();
     const latest = chartPoints.at(-1);
     byId('latestWeight').textContent = latest ? latest.value.toFixed(1) : '—';
     byId('meanWeight').textContent = latest ? latest.mean.toFixed(1) : '—';
-    byId('recordedDays').textContent = String(Object.keys(records).length);
+    byId('recordedDays').textContent = String(Object.keys(records).filter(inPeriod).length);
     const host = byId('weightChart');
     const wasOpen = !!host.querySelector('details[open]');
     const plot = document.createElement('div');
