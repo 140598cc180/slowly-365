@@ -7,11 +7,12 @@
   <meta name="description" content="365 · 慢慢变好，一年的饮食、运动与身体记录手记。">
   <title>365 · 慢慢变好</title>
   <link rel="stylesheet" href="./styles.css?v=2">
-  <script defer src="./data.js?v=4"></script>
+  <script defer src="./data.js?v=5"></script>
   <script defer src="./calories.js?v=1"></script>
-  <script defer src="./app.js?v=5"></script>
+  <script defer src="./energy.js?v=1"></script>
+  <script defer src="./app.js?v=6"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script>
-  <script defer src="./cloud.js?v=1"></script>
+  <script defer src="./cloud.js?v=2"></script>
   <style>
     .cloud-panel { margin: 0 0 18px; padding: 20px 24px; }
     .cloud-panel [hidden] { display: none !important; }
@@ -39,6 +40,21 @@
     #calorieHistory { max-height:20rem; overflow:auto; margin-top:12px; }
     #calorieHistory table { width:100%; border-collapse:collapse; text-align:left; font-size:.88rem; font-variant-numeric:tabular-nums; }
     #calorieHistory td,#calorieHistory th { padding:8px 6px; border-bottom:1px solid var(--line); }
+    .energy-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .energy-inputs .field { margin:0; }
+    .energy-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin:14px 0; }
+    .energy-metrics > div { padding:12px 10px; border:1px solid var(--line); border-radius:5px; min-width:0; }
+    .energy-metrics .meta { display:block; font-size:.76rem; }
+    .energy-metrics strong { display:block; font-size:clamp(1.1rem,3.5vw,1.55rem); line-height:1.5; font-variant-numeric:tabular-nums; color:var(--forest); }
+    .energy-complete { display:flex; gap:9px; align-items:flex-start; margin:12px 0; font-size:.9rem; }
+    .energy-complete input { margin-top:4px; accent-color:var(--forest); }
+    .energy-goal { padding:15px 16px; border:1px solid var(--line); background:var(--tint); border-radius:5px; margin-top:12px; }
+    .energy-goal strong { display:block; font-size:1.7rem; font-weight:600; font-variant-numeric:tabular-nums; color:var(--forest); }
+    .energy-goal .meta { display:block; }
+    #energyHistory { overflow:auto; max-height:22rem; margin-top:12px; }
+    #energyHistory table { border-collapse:collapse; width:100%; white-space:nowrap; text-align:right; font-size:.85rem; font-variant-numeric:tabular-nums; }
+    #energyHistory th,#energyHistory td { padding:9px 8px; border-bottom:1px solid var(--line); }
+    #energyHistory th:first-child,#energyHistory td:first-child { text-align:left; }
   </style>
 </head>
 <body>
@@ -136,6 +152,29 @@
             <ul id="calorieItems" aria-label="逐项热量估算"></ul>
             <p class="calorie-hint">热量为常见食物与假定份量的参考估计，油、糖、酱料和外卖配方会影响结果；未知项目不计入合计。<a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">参考食物成分资料</a>。</p>
           </section>
+          <section class="subsection" aria-labelledby="energy-title">
+            <div class="section-head"><h3 id="energy-title">当日能量收支</h3><span class="meta">Keep 消耗记录</span></div>
+            <div class="energy-inputs">
+              <label class="field" for="restingKcal">静息消耗<span class="input-box"><input id="restingKcal" type="number" min="0" max="30000" step="any" inputmode="decimal" placeholder="—"><span>kcal</span></span></label>
+              <label class="field" for="activeKcal">活动消耗<span class="input-box"><input id="activeKcal" type="number" min="0" max="30000" step="any" inputmode="decimal" placeholder="—"><span>kcal</span></span></label>
+            </div>
+            <p class="calorie-hint">手动填写 Keep 当天的静息与活动消耗分项；若活动消耗已包含运动，不重复加运动热量。没有活动请填写 0，不留空。</p>
+            <div class="energy-metrics" aria-live="polite">
+              <div><span class="meta">已估算摄入</span><strong id="energyIntake">—</strong><span class="meta">kcal</span></div>
+              <div><span class="meta">总消耗</span><strong id="energySpent">—</strong><span class="meta">kcal</span></div>
+              <div><span class="meta" id="energyGapLabel">热量缺口</span><strong id="energyGap">—</strong><span class="meta">kcal</span></div>
+            </div>
+            <p class="calorie-hint" id="energyDetail">请填写当天数据。</p>
+            <label class="energy-complete"><input type="checkbox" id="energyComplete"><span>确认全天饮食及 Keep 消耗均已记录完整</span></label>
+            <div class="energy-goal" aria-live="polite">
+              <span class="meta">60 kg 目标 · 按当日缺口的理论估算</span>
+              <strong id="goalDays">—</strong>
+              <span id="goalWeightBasis" class="meta">尚无有效体重记录</span>
+              <span id="goalDate" class="meta"></span>
+              <p class="calorie-hint" id="goalMessage">记录完整后估算。</p>
+            </div>
+            <p class="calorie-hint">目标为用户自定，并非适宜体重判断。静态模型按约 7,700 kcal/kg 计算，不考虑代谢适应、水分和活动变化，不应作为减重期限或摄入目标；建议关注长期体重趋势。<a href="https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner/" target="_blank" rel="noopener noreferrer">NIH 体重规划说明</a>。</p>
+          </section>
           <section class="subsection" aria-labelledby="check-title">
             <div class="section-head"><h3 id="check-title">习惯打卡</h3><span id="habitCount">0 / 4</span></div>
             <div class="habits">
@@ -173,6 +212,11 @@
       <div class="section-head"><h2 id="calorie-history-title">饮食摄入记录</h2><span class="meta">按日汇总 · kcal</span></div>
       <p>仅汇总已识别或手动填写的食物热量，待补充的项目不计入合计。</p>
       <div id="calorieHistory">暂无饮食记录</div>
+    </section>
+    <section class="paper backup" aria-labelledby="energy-history-title">
+      <div class="section-head"><h2 id="energy-history-title">历史能量收支</h2><span class="meta">kcal</span></div>
+      <p>按日保存静息、活动、摄入与估算缺口；正值为缺口，负值为盈余。未完整记录仅供暂估。</p>
+      <div id="energyHistory">暂无能量记录</div>
     </section>
     <section id="backup" class="paper backup" aria-labelledby="backup-title">
       <h2 id="backup-title">数据备份</h2>
