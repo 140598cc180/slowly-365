@@ -4,12 +4,14 @@
   const dayMs = 86400000;
   const db = window.SlowlyData;
   const calories = window.SlowlyCalories;
+  const energy = window.SlowlyEnergy;
+  const numericFields = ['weight','waist','sleep','restingKcal','activeKcal'];
   const {start: firstDay, end: lastDay} = db;
   const byId = id => document.getElementById(id);
   const form = byId('dailyForm');
   const checks = [...document.querySelectorAll('[data-check]')];
   const mealStatuses = ['breakfastStatus', 'dinnerStatus'];
-  const fields = ['weight', 'waist', 'sleep', 'mealNote', 'note', 'planMode', ...mealStatuses].map(byId);
+  const fields = [...numericFields, 'mealNote', 'note', 'planMode', 'energyComplete', ...mealStatuses].map(byId).filter(Boolean);
   const checkKey = field => field.dataset.check === 'meals' ? 'diet' : field.dataset.check;
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   // Keep day arithmetic in UTC, and derive "today" from the user's local calendar.
@@ -107,7 +109,8 @@
     clearTimeout(timer);
     const saved = records[date] || db.blank();
     session = {date, saved, dirty: false, revision: 0};
-    for (const name of ['weight', 'waist', 'sleep']) byId(name).value = saved[name] ?? '';
+    for (const name of numericFields) if (byId(name)) byId(name).value = saved[name] ?? '';
+    if (byId('energyComplete')) byId('energyComplete').checked = saved.energyComplete;
     for (const name of mealStatuses) byId(name).value = saved[name];
     byId('mealNote').value = calories ? calories.strip(saved.meals) : saved.meals;
     calories?.render(byId('mealNote').value);
@@ -120,14 +123,24 @@
     feedback('status', message ?? (records[date] ? '已读取本机记录' : '填写后自动保存在本机'));
     refreshPlan();
     renderCalendar();
+    refreshEnergy();
+  }
+
+  function refreshEnergy() {
+    if (!energy || !calories || !byId('restingKcal')) return;
+    const row = snapshot();
+    const prior = Object.entries(records).filter(([date,r]) => date < session.date && Number.isFinite(r.weight) && r.weight > 0).sort(([a],[b]) => b.localeCompare(a))[0];
+    const current = Number.isFinite(row.weight) && row.weight > 0;
+    energy.render(row, session.date, current ? row.weight : prior?.[1].weight, current ? session.date : prior?.[0], calories.summarize(byId('mealNote').value));
   }
 
   function snapshot() {
     const record = db.blank();
-    for (const name of ['weight', 'waist', 'sleep']) {
+    for (const name of numericFields) {
       const field = byId(name);
-      record[name] = field.value === '' ? null : field.valueAsNumber;
+      record[name] = !field || field.value === '' ? null : field.valueAsNumber;
     }
+    record.energyComplete = byId('energyComplete')?.checked ?? false;
     record.mode = byId('planMode').value;
     const mealText = byId('mealNote').value;
     record.meals = calories ? (mealText === calories.strip(session.saved.meals) ? session.saved.meals : calories.serialize(mealText)) : mealText;
@@ -313,6 +326,8 @@
   function renderTrends() {
     renderPriorRecords();
     calories?.renderHistory(records);
+    if (calories) energy?.history(records, calories.summarize);
+    if (session) refreshEnergy();
     chartPoints = buildSeries();
     const latest = chartPoints.at(-1);
     byId('latestWeight').textContent = latest ? latest.value.toFixed(1) : '—';
@@ -360,7 +375,11 @@
       const button = event.target.closest('button[data-date]');
       if (button && !button.disabled) void selectDay(button.dataset.date);
     });
-    [...fields, ...checks].forEach(el => { el.addEventListener('input', edited); });
+    [...fields, ...checks].forEach(el => { el.addEventListener('input', () => {
+      if (['mealNote','restingKcal','activeKcal'].includes(el.id) && byId('energyComplete')) byId('energyComplete').checked = false;
+      edited();
+      refreshEnergy();
+    }); });
     byId('mealNote').addEventListener('input', () => calories?.render(byId('mealNote').value));
     form.addEventListener('submit', event => { event.preventDefault(); void saveDraft(true); });
     for (const [id, format] of [['exportCsv', 'csv'], ['exportJson', 'json']]) {
