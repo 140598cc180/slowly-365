@@ -7,8 +7,22 @@
   <meta name="description" content="365 · 慢慢变好，一年的饮食、运动与身体记录手记。">
   <title>365 · 慢慢变好</title>
   <link rel="stylesheet" href="./styles.css?v=2">
-  <script defer src="./data.js?v=3"></script>
-  <script defer src="./app.js?v=3"></script>
+  <script defer src="./data.js?v=4"></script>
+  <script defer src="./app.js?v=4"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script>
+  <script defer src="./cloud.js?v=1"></script>
+  <style>
+    .cloud-panel { margin: 0 0 18px; padding: 20px 24px; }
+    .cloud-panel [hidden] { display: none !important; }
+    .cloud-panel .cloud-login-fields { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .cloud-panel .field { flex: 1 1 180px; min-width: 0; margin: 0; }
+    .cloud-panel .field input { width: 100%; padding: 9px; border: 1px solid #b6c8b9; border-radius: 4px; background: #fff; min-height: 42px; }
+    .cloud-panel p { margin: 7px 0; }
+    .cloud-panel .backup-actions { margin-top: 9px; }
+    #cloudStatus[data-state="error"] { color: #9d422c; }
+    #cloudEmailLabel { overflow-wrap: anywhere; }
+    @media(max-width:640px) { .cloud-panel { padding: 16px; } .cloud-panel .cloud-login-fields { align-items: stretch; } .cloud-panel .primary { flex: 1 1 100%; } }
+  </style>
 </head>
 <body>
   <a href="#daily" class="skip">跳至当日计划</a>
@@ -18,7 +32,7 @@
         <span class="book-mark" aria-hidden="true"></span><span><strong>365</strong><span class="brand-dot">·</span>慢慢变好</span>
       </a>
       <nav aria-label="手记导航">
-        <a href="#calendar">年度日历</a><a href="#daily">每日计划</a><a href="#trends">体重趋势</a><a href="#backup">数据备份</a>
+        <a href="#cloud">云端同步</a><a href="#calendar">年度日历</a><a href="#daily">每日计划</a><a href="#trends">体重趋势</a><a href="#backup">数据备份</a>
       </nav>
     </div>
   </header>
@@ -31,6 +45,27 @@
       </div>
       <div class="landscape" aria-hidden="true">
         <i class="sun"></i><i class="hill hill-back"></i><i class="hill hill-middle"></i><i class="hill hill-front"></i>
+      </div>
+    </section>
+    <section id="cloud" class="paper cloud-panel" aria-labelledby="cloud-title">
+      <div class="section-head"><h2 id="cloud-title">我的云端手记</h2><span class="meta">多设备同步</span></div>
+      <p id="cloudStatus" role="status" aria-live="polite">未登录：当前为本机独立记录。登录后可跨设备同步。</p>
+      <form id="cloudLogin" hidden>
+        <div class="cloud-login-fields">
+          <label class="field" for="cloudEmail">电子邮箱<input id="cloudEmail" type="email" autocomplete="username" required></label>
+          <label class="field" for="cloudPassword">密码<input id="cloudPassword" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="primary">登录云端手记</button>
+        </div>
+        <p class="meta">首次使用，请在 <a href="https://supabase.com/dashboard/project/aoockhqyafpbabqhqihg/auth/users" target="_blank" rel="noopener noreferrer">账户管理</a> 中创建个人登录账户。</p>
+      </form>
+      <div id="cloudAccount" hidden>
+        <p class="meta">当前账户：<span id="cloudEmailLabel"></span> · 记录仅对本人账户开放</p>
+        <div class="backup-actions">
+          <button type="button" class="primary" id="cloudSync">立即同步</button>
+          <button type="button" class="secondary" id="cloudImport">迁移本机旧记录</button>
+          <button type="button" class="secondary" id="cloudLogout">退出登录</button>
+        </div>
+        <p class="meta">登录后自动同步；离线记录保存在账户缓存中，恢复联网后继续。退出登录不会删除历史记录。</p>
       </div>
     </section>
     <div class="journal-layout">
@@ -109,7 +144,7 @@
     </section>
     <section id="backup" class="paper backup" aria-labelledby="backup-title">
       <h2 id="backup-title">数据备份</h2>
-      <p>记录只保存在当前浏览器。换设备或清理浏览器前，请先导出备份。</p>
+      <p>未登录时记录仅保存在本机；登录后可跨设备同步。建议定期导出备份，未同步时不要清理浏览器数据。</p>
       <div class="backup-actions">
         <button type="button" class="secondary" id="exportCsv">导出 CSV</button>
         <button type="button" class="secondary" id="exportJson">导出 JSON</button>
