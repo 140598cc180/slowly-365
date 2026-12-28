@@ -3,9 +3,11 @@
   'use strict';
   const legacyStart = '2026-12-09';
   const legacyEnd = '2027-12-08';
-  const start = '2026-12-11';
-  const end = '2027-12-10';
-  // Continue reading the existing browser key so the two pre-plan days keep their dates.
+  const previousStart = '2026-12-11';
+  const previousEnd = '2027-12-10';
+  const start = '2027-01-01';
+  const end = '2027-12-31';
+  // Keep the existing browser key so earlier records retain their original dates.
   const storageKey = 'slowly-365:2026-12-09:v1';
   const format = 'slowly-365';
   const modes = { normal: '正常', busy: '忙碌', deadline: '极忙' };
@@ -83,7 +85,9 @@
       fail('请选择本计划导出的 JSON 备份。');
     }
     const legacy = backup.version === 1 && backup.start === legacyStart && backup.end === legacyEnd;
-    if (!legacy && !(backup.version === 2 && backup.start === start && backup.end === end)) {
+    const current = backup.version === 2 && backup.start === start && backup.end === end;
+    const previous = backup.version === 2 && backup.start === previousStart && backup.end === previousEnd;
+    if (!legacy && !current && !previous) {
       fail('备份版本或计划日期不匹配。');
     }
     return recordsFromRows(backup.records, legacy);
