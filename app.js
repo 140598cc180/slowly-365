@@ -3,6 +3,7 @@
 
   const dayMs = 86400000;
   const db = window.SlowlyData;
+  const calories = window.SlowlyCalories;
   const {start: firstDay, end: lastDay} = db;
   const byId = id => document.getElementById(id);
   const form = byId('dailyForm');
@@ -108,7 +109,8 @@
     session = {date, saved, dirty: false, revision: 0};
     for (const name of ['weight', 'waist', 'sleep']) byId(name).value = saved[name] ?? '';
     for (const name of mealStatuses) byId(name).value = saved[name];
-    byId('mealNote').value = saved.meals;
+    byId('mealNote').value = calories ? calories.strip(saved.meals) : saved.meals;
+    calories?.render(byId('mealNote').value);
     byId('note').value = saved.note;
     byId('planMode').value = saved.mode;
     checks.forEach(field => { field.checked = saved.checks[checkKey(field)]; });
@@ -127,7 +129,8 @@
       record[name] = field.value === '' ? null : field.valueAsNumber;
     }
     record.mode = byId('planMode').value;
-    record.meals = byId('mealNote').value;
+    const mealText = byId('mealNote').value;
+    record.meals = calories ? (mealText === calories.strip(session.saved.meals) ? session.saved.meals : calories.serialize(mealText)) : mealText;
     record.note = byId('note').value;
     for (const name of mealStatuses) record[name] = byId(name).value;
     checks.forEach(field => { record.checks[checkKey(field)] = field.checked; });
@@ -309,6 +312,7 @@
 
   function renderTrends() {
     renderPriorRecords();
+    calories?.renderHistory(records);
     chartPoints = buildSeries();
     const latest = chartPoints.at(-1);
     byId('latestWeight').textContent = latest ? latest.value.toFixed(1) : '—';
@@ -357,6 +361,7 @@
       if (button && !button.disabled) void selectDay(button.dataset.date);
     });
     [...fields, ...checks].forEach(el => { el.addEventListener('input', edited); });
+    byId('mealNote').addEventListener('input', () => calories?.render(byId('mealNote').value));
     form.addEventListener('submit', event => { event.preventDefault(); void saveDraft(true); });
     for (const [id, format] of [['exportCsv', 'csv'], ['exportJson', 'json']]) {
       byId(id).addEventListener('click', async () => {
