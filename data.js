@@ -9,6 +9,9 @@
   const end = '2027-12-31';
   // Keep the existing browser key so earlier records retain their original dates.
   const storageKey = 'slowly-365:2026-12-09:v1';
+  let accountId = null;
+  const keyFor = id => id ? storageKey + ':account:' + id : storageKey;
+  const activeKey = () => keyFor(accountId);
   const format = 'slowly-365';
   const modes = { normal: '正常', busy: '忙碌', deadline: '极忙' };
   const mealLabels = { '': '未记录', eaten: '已吃', skipped: '未吃' };
@@ -93,24 +96,88 @@
     return recordsFromRows(backup.records, legacy);
   }
 
-  function read() {
+  function readState(key = activeKey()) {
     let source;
-    try { source = window.localStorage.getItem(storageKey); }
+    try { source = window.localStorage.getItem(key); }
     catch { fail('无法读取本机数据，请在允许网站存储的浏览器中打开。'); }
-    if (source === null) return {};
-    try { return unpack(source).records; }
-    catch { fail('本机记录格式异常，已保留原始数据。'); }
+    if (source === null) return {records: {}, base: {}};
+    try {
+      const parsed = JSON.parse(source);
+      const records = unpack(source).records;
+      const base = parsed.cloudBase ? recordsFromRows(parsed.cloudBase, false).records : {};
+      return {records, base};
+    } catch { fail('本机记录格式异常，已保留原始数据。'); }
   }
 
-  function write(records) {
-    const encoded = JSON.stringify(pack(records));
-    try { window.localStorage.setItem(storageKey, encoded); }
+  function read() { return readState().records; }
+
+  function writeState(key, records, base) {
+    const encoded = JSON.stringify({...pack(records), ...(key === storageKey ? {} : {cloudBase: pack(base).records})});
+    try { window.localStorage.setItem(key, encoded); }
     catch { fail('未能保存，请检查浏览器存储权限和可用空间。'); }
   }
 
-  async function withWriteLock(action) {
+  function write(records) {
+    const key = activeKey();
+    writeState(key, records, readState(key).base);
+    window.dispatchEvent(new Event('slowly:local-write'));
+  }
+
+  let localLock = Promise.resolve();
+  async function withWriteLock(action, key = activeKey()) {
     const locks = window.navigator?.locks;
-    return locks ? locks.request(storageKey, action) : action();
+    if (locks) return locks.request(key, action);
+    const next = localLock.then(action, action);
+    localLock = next.catch(() => {});
+    return next;
+  }
+
+  function normalizeMap(map) {
+    if (!isObject(map)) fail('云端记录格式无效。');
+    const records = {};
+    for (const [date, value] of Object.entries(map)) {
+      setDay(records, date, validate(date, value));
+    }
+    return records;
+  }
+
+  function useAccount(id) {
+    if (id !== null && !/^[0-9a-f-]{36}$/i.test(id)) fail('账户标识无效。');
+    readState(keyFor(id));
+    accountId = id;
+  }
+
+  function cloudState() {
+    return readState();
+  }
+
+  async function syncWith(id, action) {
+    const key = keyFor(id);
+    if (accountId !== id) fail('当前账户已切换。');
+    return withWriteLock(async () => {
+      if (accountId !== id) fail('当前账户已切换。');
+      const current = readState(key);
+      const next = await action(current.records, current.base);
+      if (accountId !== id) fail('当前账户已切换。');
+      // Never overwrite a concurrent edit in a browser without Web Locks.
+      const latest = readState(key);
+      if (!same(current, latest)) fail('本机记录有新更改，请再次同步。');
+      const records = normalizeMap(next);
+      writeState(key, records, records);
+    }, key);
+  }
+
+  async function importGuest(id, merge) {
+    const key = keyFor(id);
+    return withWriteLock(() => {
+      if (accountId !== id) fail('当前账户已切换。');
+      const current = readState(key);
+      const guest = readState(storageKey).records;
+      const next = normalizeMap(merge(current.records, guest));
+      writeState(key, next, current.base);
+      window.dispatchEvent(new Event('slowly:local-write'));
+      return Object.keys(guest).length;
+    }, key);
   }
 
   function same(left, right) {
@@ -277,5 +344,8 @@
     });
   }
 
-  window.SlowlyData = Object.freeze({ start, end, storageKey, blank, read, save, exportFile, importFile });
+  window.SlowlyData = Object.freeze({ start, end, get storageKey() { return activeKey(); },
+    get accountId() { return accountId; }, blank, read, save, exportFile, importFile,
+    useAccount, cloudState, syncWith, normalizeMap, importGuest,
+    guestCount: () => Object.keys(readState(storageKey).records).length });
 })();
