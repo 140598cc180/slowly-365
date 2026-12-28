@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./styles.css?v=2">
   <script defer src="./data.js?v=5"></script>
   <script defer src="./calories.js?v=1"></script>
-  <script defer src="./energy.js?v=1"></script>
+  <script defer src="./energy.js?v=2"></script>
   <script defer src="./app.js?v=6"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script>
   <script defer src="./cloud.js?v=2"></script>
@@ -167,11 +167,11 @@
             <p class="calorie-hint" id="energyDetail">请填写当天数据。</p>
             <label class="energy-complete"><input type="checkbox" id="energyComplete"><span>确认全天饮食及 Keep 消耗均已记录完整</span></label>
             <div class="energy-goal" aria-live="polite">
-              <span class="meta">60 kg 目标 · 按当日缺口的理论估算</span>
+              <span class="meta">60 kg 目标 · 当日缺口的静态数学换算</span>
               <strong id="goalDays">—</strong>
               <span id="goalWeightBasis" class="meta">尚无有效体重记录</span>
               <span id="goalDate" class="meta"></span>
-              <p class="calorie-hint" id="goalMessage">记录完整后估算。</p>
+              <p class="calorie-hint" id="goalMessage">填入数据后自动估算；未确认完整时显示暂估。</p>
             </div>
             <p class="calorie-hint">目标为用户自定，并非适宜体重判断。静态模型按约 7,700 kcal/kg 计算，不考虑代谢适应、水分和活动变化，不应作为减重期限或摄入目标；建议关注长期体重趋势。<a href="https://www.niddk.nih.gov/health-information/weight-management/body-weight-planner/" target="_blank" rel="noopener noreferrer">NIH 体重规划说明</a>。</p>
           </section>
