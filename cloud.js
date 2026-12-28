@@ -24,7 +24,7 @@
   );
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const fields = {weight:'体重',waist:'腰围',sleep:'睡眠',mode:'当天节奏',meals:'实际饮食',note:'笔记',
-    breakfastStatus:'早餐',dinnerStatus:'晚餐',diet:'规律用餐',exercise:'运动',breaks:'久坐管理'};
+    restingKcal:'Keep 静息消耗',activeKcal:'Keep 活动消耗',energyComplete:'全天记录完整',breakfastStatus:'早餐',dinnerStatus:'晚餐',diet:'规律用餐',exercise:'运动',breaks:'久坐管理'};
   const printable = v => v === null ? '未填写' : JSON.stringify(v);
   function mergeMaps(base, local, remote, interactive) {
     const result = {};
