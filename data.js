@@ -17,7 +17,10 @@
   const mealLabels = { '': '未记录', eaten: '已吃', skipped: '未吃' };
   const legacyHeaders = ['日期', '体重(kg)', '腰围(cm)', '睡眠(h)', '计划模式',
     '饮食打卡', '运动打卡', '睡眠打卡', '久坐管理打卡', '实际饮食', '备注'];
-  const headers = [...legacyHeaders, '早餐状态', '晚餐状态'];
+  const previousHeaders = [...legacyHeaders, '早餐状态', '晚餐状态'];
+  const energyHeaders = ['静息消耗(kcal)', '活动消耗(kcal)', '全天记录完整'];
+  const energyKeys = ['restingKcal', 'activeKcal', 'energyComplete'];
+  const headers = [...previousHeaders, ...energyHeaders];
   const checkKeys = ['diet', 'exercise', 'sleep', 'breaks'];
   const fail = message => { throw new Error(message); };
   const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -25,7 +28,7 @@
 
   function blank() {
     return { weight: null, waist: null, sleep: null, mode: 'normal', meals: '', note: '',
-      breakfastStatus: '', dinnerStatus: '',
+      breakfastStatus: '', dinnerStatus: '', restingKcal: null, activeKcal: null, energyComplete: false,
       checks: { diet: false, exercise: false, sleep: false, breaks: false } };
   }
 
@@ -53,6 +56,13 @@
     for (const status of [record.breakfastStatus, record.dinnerStatus]) {
       if (typeof status !== 'string' || !has(mealLabels, status)) fail(date + ' 的早餐或晚餐状态无效。');
     }
+    const restingKcal = has(record, 'restingKcal') ? record.restingKcal : null;
+    const activeKcal = has(record, 'activeKcal') ? record.activeKcal : null;
+    const energyComplete = has(record, 'energyComplete') ? record.energyComplete : false;
+    for (const [label, value] of [['静息消耗',restingKcal],['活动消耗',activeKcal]]) {
+      if (value !== null && (!Number.isFinite(value) || value < 0 || value > 30000)) fail(date + ' 的' + label + '数值无效。');
+    }
+    if (typeof energyComplete !== 'boolean') fail(date + ' 的全天记录状态无效。');
     const checks = {};
     for (const key of checkKeys) {
       if (typeof record.checks[key] !== 'boolean') fail(date + ' 的打卡值无效。');
@@ -60,23 +70,25 @@
     }
     return { weight: record.weight, waist: record.waist, sleep: record.sleep, mode: record.mode,
       meals: record.meals, note: record.note, breakfastStatus: record.breakfastStatus,
-      dinnerStatus: record.dinnerStatus, checks };
+      dinnerStatus: record.dinnerStatus, restingKcal, activeKcal, energyComplete, checks };
   }
 
   function recordsFromRows(rows, legacy) {
     const records = {};
+    const missingEnergy = {};
     for (const row of rows) {
       if (!isObject(row)) fail('备份中有一条记录格式无效。');
       if (legacy && row.date > legacyEnd) fail('旧版计划中的日期不能晚于 ' + legacyEnd + '。');
       const record = validate(row.date, legacy ? { ...row, breakfastStatus: '', dinnerStatus: '' } : row);
       if (has(records, row.date)) fail('文件中日期重复：' + row.date + '。请每个日期保留一行。');
       records[row.date] = record;
+      missingEnergy[row.date] = energyKeys.filter(key => !has(row, key));
     }
-    return { records, legacy };
+    return { records, legacy, missingEnergy };
   }
 
   function pack(records) {
-    return { format, version: 2, start, end, records: Object.keys(records).sort()
+    return { format, version: 3, start, end, records: Object.keys(records).sort()
       .map(date => ({ date, ...records[date] })) };
   }
 
@@ -88,7 +100,7 @@
       fail('请选择本计划导出的 JSON 备份。');
     }
     const legacy = backup.version === 1 && backup.start === legacyStart && backup.end === legacyEnd;
-    const current = backup.version === 2 && backup.start === start && backup.end === end;
+    const current = [2,3].includes(backup.version) && backup.start === start && backup.end === end;
     const previous = backup.version === 2 && backup.start === previousStart && backup.end === previousEnd;
     if (!legacy && !current && !previous) {
       fail('备份版本或计划日期不匹配。');
@@ -226,7 +238,8 @@
     for (const date of Object.keys(records).sort()) {
       const r = records[date];
       rows.push([date, r.weight, r.waist, r.sleep, modes[r.mode], ...checkKeys.map(key => Number(r.checks[key])),
-        safeText(r.meals), safeText(r.note), mealLabels[r.breakfastStatus], mealLabels[r.dinnerStatus]]);
+        safeText(r.meals), safeText(r.note), mealLabels[r.breakfastStatus], mealLabels[r.dinnerStatus],
+        r.restingKcal, r.activeKcal, Number(r.energyComplete)]);
     }
     return '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
@@ -269,7 +282,8 @@
   function decodeCSV(source) {
     const [heading, ...rows] = splitCSV(source);
     const legacy = heading?.length === legacyHeaders.length;
-    const columns = legacy ? legacyHeaders : headers;
+    const hasEnergy = heading?.length === headers.length;
+    const columns = legacy ? legacyHeaders : hasEnergy ? headers : previousHeaders;
     if (!heading || heading.length !== columns.length || !columns.every(name => heading.includes(name))) {
       fail('CSV 表头不匹配，请保留本站导出的列名。');
     }
@@ -287,7 +301,9 @@
       });
       return { date: cells[0], weight: csvNumber(cells[1]), waist: csvNumber(cells[2]),
         sleep: csvNumber(cells[3]), mode, checks, meals: restoreText(cells[9]), note: restoreText(cells[10]),
-        breakfastStatus: parseMeal(cells[11]), dinnerStatus: parseMeal(cells[12]) };
+        breakfastStatus: parseMeal(cells[11]), dinnerStatus: parseMeal(cells[12]),
+        ...(hasEnergy ? {restingKcal: csvNumber(cells[13]), activeKcal: csvNumber(cells[14]),
+          energyComplete: cells[15] === '1' ? true : cells[15] === '0' ? false : null} : {}) };
     }), legacy);
   }
 
@@ -315,7 +331,7 @@
     let source;
     try { source = (await file.text()).replace(/^\uFEFF/, ''); }
     catch { fail('文件读取失败，请重新选择文件。'); }
-    const { records: incoming, legacy } = /\.csv$/i.test(file.name) ? decodeCSV(source) : unpack(source);
+    const { records: incoming, legacy, missingEnergy } = /\.csv$/i.test(file.name) ? decodeCSV(source) : unpack(source);
     const dates = Object.keys(incoming);
     const snapshot = read();
     if (legacy) {
@@ -326,6 +342,9 @@
           incoming[date].dinnerStatus = snapshot[date].dinnerStatus;
         }
       }
+    }
+    for (const date of dates) {
+      if (snapshot[date]) for (const key of missingEnergy[date] || []) incoming[date][key] = snapshot[date][key];
     }
     const overlap = dates.filter(date => has(snapshot, date) && !same(snapshot[date], incoming[date])).length;
     if (overlap && (!confirmOverlap || !await confirmOverlap(overlap))) {
