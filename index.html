@@ -8,7 +8,8 @@
   <title>365 · 慢慢变好</title>
   <link rel="stylesheet" href="./styles.css?v=2">
   <script defer src="./data.js?v=4"></script>
-  <script defer src="./app.js?v=4"></script>
+  <script defer src="./calories.js?v=1"></script>
+  <script defer src="./app.js?v=5"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0"></script>
   <script defer src="./cloud.js?v=1"></script>
   <style>
@@ -22,6 +23,22 @@
     #cloudStatus[data-state="error"] { color: #9d422c; }
     #cloudEmailLabel { overflow-wrap: anywhere; }
     @media(max-width:640px) { .cloud-panel { padding: 16px; } .cloud-panel .cloud-login-fields { align-items: stretch; } .cloud-panel .primary { flex: 1 1 100%; } }
+    .plan-list .meal-row[hidden], .plan-list .preset-meal[hidden] { display: none !important; }
+    .calorie-summary { display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:14px 16px; border:1px solid var(--line); background:var(--tint); border-radius:5px; margin:12px 0; }
+    .calorie-summary .calorie-number { font-size:1.9rem; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.2; color:var(--forest); }
+    .calorie-summary .meta { display:block; }
+    .calorie-hint { font-size:.84rem; line-height:1.6; color:var(--muted); margin-top:6px; }
+    #mealNote { min-height:104px; }
+    #calorieItems { list-style:none; margin:10px 0 0; padding:0; }
+    #calorieItems li { display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid var(--line); padding:9px 0; }
+    #calorieItems li div { min-width:0; overflow-wrap:anywhere; }
+    #calorieItems li strong { font-size:.94rem; font-weight:550; }
+    #calorieItems li small { display:block; color:var(--muted); font-size:.8rem; }
+    #calorieItems li > span { white-space:nowrap; font-size:.92rem; font-weight:600; font-variant-numeric:tabular-nums; }
+    #calorieItems .calorie-pending { color:var(--muted); font-weight:400; }
+    #calorieHistory { max-height:20rem; overflow:auto; margin-top:12px; }
+    #calorieHistory table { width:100%; border-collapse:collapse; text-align:left; font-size:.88rem; font-variant-numeric:tabular-nums; }
+    #calorieHistory td,#calorieHistory th { padding:8px 6px; border-bottom:1px solid var(--line); }
   </style>
 </head>
 <body>
@@ -92,15 +109,15 @@
           <div class="mode-row"><label for="planMode">当天节奏</label>
             <select id="planMode"><option value="normal">日常模式</option><option value="busy">忙碌模式</option><option value="deadline">极忙模式</option></select>
           </div>
-          <div class="plan-list" aria-label="当日饮食和运动安排">
-            <div class="meal-row">
+          <div class="plan-list" aria-label="当日运动安排">
+            <div class="meal-row" hidden>
               <span class="plan-label">早餐</span><p id="breakfastPlan"></p>
               <select id="breakfastStatus" aria-label="早餐用餐情况">
                 <option value="">未记录</option><option value="eaten">吃了</option><option value="skipped">没吃</option>
               </select>
             </div>
-            <div><span class="plan-label">午餐</span><p id="lunchPlan"></p></div>
-            <div class="meal-row">
+            <div class="preset-meal" hidden><span class="plan-label">午餐</span><p id="lunchPlan"></p></div>
+            <div class="meal-row" hidden>
               <span class="plan-label">晚餐</span><p id="dinnerPlan"></p>
               <select id="dinnerStatus" aria-label="晚餐用餐情况">
                 <option value="">未记录</option><option value="eaten">吃了</option><option value="skipped">没吃</option>
@@ -108,6 +125,17 @@
             </div>
             <div class="movement"><span class="plan-label">运动</span><p id="exercisePlan"></p></div>
           </div>
+          <section class="subsection" aria-labelledby="food-title">
+            <div class="section-head"><h3 id="food-title">今天吃了什么</h3><span class="meta">自由饮食记录</span></div>
+            <div class="calorie-summary" aria-live="polite">
+              <div><span class="meta">当日已估算摄入</span><span class="calorie-number" id="calorieTotal">—</span> <span class="meta" style="display:inline">kcal</span></div>
+              <span id="calorieInfo" class="meta">填写食物后自动估算</span>
+            </div>
+            <label class="field" for="mealNote">实际饮食<textarea id="mealNote" rows="4" placeholder="米饭150克&#10;两个鸡蛋&#10;一碗牛肉面&#10;牛奶250毫升"></textarea></label>
+            <p class="calorie-hint">随时追加、修改或删除食物，一行一项，也可用逗号、顿号分隔。写上分量更准确；未写分量时采用常见份量。若有食品标签，可输入「食物名称 = 350 kcal」手动修正。</p>
+            <ul id="calorieItems" aria-label="逐项热量估算"></ul>
+            <p class="calorie-hint">热量为常见食物与假定份量的参考估计，油、糖、酱料和外卖配方会影响结果；未知项目不计入合计。<a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer">参考食物成分资料</a>。</p>
+          </section>
           <section class="subsection" aria-labelledby="check-title">
             <div class="section-head"><h3 id="check-title">习惯打卡</h3><span id="habitCount">0 / 4</span></div>
             <div class="habits">
@@ -124,7 +152,6 @@
               <label for="waist">腰围<span class="input-box"><input id="waist" type="number" min="0.1" step="any" inputmode="decimal" placeholder="—"><span>cm</span></span></label>
               <label for="sleep">睡眠<span class="input-box"><input id="sleep" type="number" min="0" max="24" step="any" inputmode="decimal" placeholder="—"><span>小时</span></span></label>
             </div>
-            <label class="field" for="mealNote">实际饮食<textarea id="mealNote" rows="2" placeholder="今天吃了什么？"></textarea></label>
             <label class="field" for="note">当日笔记<textarea id="note" rows="2" placeholder="记下运动、精力或其他感受"></textarea></label>
           </section>
           <div class="save-row"><button type="submit" id="saveRecord" class="primary">保存当日记录</button><span id="status" role="status" aria-live="polite">记录保存在此浏览器</span></div>
@@ -141,6 +168,11 @@
       <div id="weightChart" class="chart" role="group" aria-label="体重随日期变化的趋势"></div>
       <div class="chart-key"><span><i class="raw-key"></i>实际体重</span><span><i class="mean-key"></i>7 日平均</span></div>
       <p class="chart-note">每个测量日的均值取当天及前 6 天内的体重记录。</p>
+    </section>
+    <section class="paper backup" aria-labelledby="calorie-history-title">
+      <div class="section-head"><h2 id="calorie-history-title">饮食摄入记录</h2><span class="meta">按日汇总 · kcal</span></div>
+      <p>仅汇总已识别或手动填写的食物热量，待补充的项目不计入合计。</p>
+      <div id="calorieHistory">暂无饮食记录</div>
     </section>
     <section id="backup" class="paper backup" aria-labelledby="backup-title">
       <h2 id="backup-title">数据备份</h2>
