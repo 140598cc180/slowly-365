@@ -413,6 +413,28 @@
     }
   }
 
+  window.SlowlyApp = Object.freeze({
+    async switchAccount(id) {
+      if (id === db.accountId) return true;
+      form.inert = true;
+      try {
+        if (!(await saveDraft(true)) || session.dirty) return false;
+        db.useAccount(id);
+        records = db.read();
+        openDay(session.date);
+        renderTrends();
+        return true;
+      } finally { form.inert = false; }
+    },
+    async flush() { return (await saveDraft()) && !session.dirty; },
+    refresh() {
+      records = db.read();
+      if (!session.dirty) openDay(session.date);
+      else renderCalendar();
+      renderTrends();
+    }
+  });
+
   let loadError;
   try { records = db.read(); } catch (error) { loadError = error.message; }
   bind();
